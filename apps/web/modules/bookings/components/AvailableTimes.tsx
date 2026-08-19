@@ -13,7 +13,9 @@ import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { localStorage } from "@calcom/lib/webstorage";
 import classNames from "@calcom/ui/classNames";
 import { Button } from "@calcom/ui/components/button";
+import { Icon } from "@calcom/ui/components/icon";
 import { SkeletonText } from "@calcom/ui/components/skeleton";
+import { Tooltip } from "@calcom/ui/components/tooltip";
 import { CalendarX2Icon } from "@coss/ui/icons";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { AnimatePresence, m } from "framer-motion";
@@ -22,6 +24,11 @@ import type { Slot } from "~/schedules/lib/types";
 import type { IUseBookingLoadingStates } from "../hooks/useBookings";
 import { OutOfOfficeInSlots } from "./OutOfOfficeInSlots";
 import { SeatsAvailabilityText } from "./SeatsAvailabilityText";
+
+// Slots starting before this hour or at/after this hour (in the booker's local time)
+// are flagged as outside of typical business hours.
+const BUSINESS_HOURS_START = 9;
+const BUSINESS_HOURS_END = 17;
 
 type TOnTimeSelect = (
   time: string,
@@ -114,6 +121,9 @@ const SlotItem = ({
   const layout = useBookerStoreContext((state) => state.layout);
   const hasTimeSlots = !!seatsPerTimeSlot;
   const computedDateWithUsersTimezone = dayjs.utc(slot.time).tz(timezone);
+  const isOutsideBusinessHours =
+    computedDateWithUsersTimezone.hour() < BUSINESS_HOURS_START ||
+    computedDateWithUsersTimezone.hour() >= BUSINESS_HOURS_END;
 
   const bookingFull = !!(hasTimeSlots && slot.attendees && slot.attendees >= seatsPerTimeSlot);
   const isHalfFull = slot.attendees && seatsPerTimeSlot && slot.attendees / seatsPerTimeSlot >= 0.5;
@@ -181,6 +191,13 @@ const SlotItem = ({
               />
             )}
             {computedDateWithUsersTimezone.format(timeFormat)}
+            {isOutsideBusinessHours && (
+              <Tooltip content={t("outside_of_business_hours")}>
+                <span data-testid="outside-business-hours-indicator">
+                  <Icon name="triangle-alert" className="h-3.5 w-3.5 text-attention" aria-hidden />
+                </span>
+              </Tooltip>
+            )}
           </div>
           {bookingFull && <p className="text-sm">{t("booking_full")}</p>}
           {hasTimeSlots && !bookingFull && (
